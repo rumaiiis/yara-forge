@@ -1,5 +1,7 @@
 # yara-forge
 
+[![CI](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml)
+
 YARA rule development workbench for malware analysts and detection engineers. Validate rules, extract strings from samples, auto-generate rules, score rule quality, and scan files.
 
 ## Overview
