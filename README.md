@@ -162,6 +162,12 @@ All IPs use RFC 5737 test ranges. All domains use the `.test` TLD.
 - [ ] Integration with YARA-Rules community repository
 - [ ] VirusTotal retrohunt submission (premium API)
 
+## See Also
+
+- [phish-analyzer](https://github.com/rumaiiis/phish-analyzer) -- Email phishing triage tool with IOC extraction and risk scoring
+- [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC aggregation from public feeds with STIX/Sentinel export
+- [network-pcap-analyzer](https://github.com/rumaiiis/network-pcap-analyzer) -- PCAP analysis with beaconing detection and DNS tunneling
+
 ## Author
 
 **Rumais PP** -- Cyber Threat Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
