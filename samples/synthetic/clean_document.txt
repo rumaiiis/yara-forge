@@ -1,0 +1,19 @@
+Annual IT Infrastructure Review Report
+
+This document summarises the findings from the quarterly infrastructure review
+conducted in November 2026. All systems were assessed for availability, performance,
+and security compliance.
+
+Key Findings:
+1. Network uptime exceeded 99.95% for the reporting period.
+2. All critical patches were applied within the agreed SLA window.
+3. Backup verification tests completed successfully across all environments.
+4. No unresolved critical vulnerabilities in the production environment.
+
+Recommendations:
+- Continue the current patch management cadence.
+- Schedule capacity planning review for Q1 next year.
+- Update the disaster recovery runbook with new contact details.
+
+This report is for internal use only and contains no sensitive data.
+Document prepared by the IT operations team.
