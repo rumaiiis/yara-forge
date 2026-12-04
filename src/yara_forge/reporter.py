@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+from .charts import horizontal_bar_chart, quality_gauge_svg, string_type_pie_svg
 from .models import GeneratedRule, QualityScore, ScanMatch, ValidationResult
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -59,6 +60,10 @@ pre {{ background: var(--surface); border: 1px solid var(--border); border-radiu
 
 <div class="cards">
 {cards_html}
+</div>
+
+<div style="display:flex;gap:2rem;flex-wrap:wrap;margin:1.5rem 0;align-items:flex-start;">
+{charts_html}
 </div>
 
 {validation_html}
@@ -183,9 +188,33 @@ def generate_html_report(
 {''.join(rows)}
 </table>"""
 
+    chart_parts: list[str] = []
+    if quality_scores:
+        avg = sum(q.score for q in quality_scores) // len(quality_scores)
+        chart_parts.append(f"<div>{quality_gauge_svg(avg, label='Avg Quality')}</div>")
+    if scan_matches:
+        matches_per_rule: dict[str, int] = {}
+        for m in scan_matches:
+            matches_per_rule[m.rule_name] = matches_per_rule.get(m.rule_name, 0) + 1
+        chart_parts.append(f"<div>{horizontal_bar_chart(matches_per_rule, title='Matches per Rule')}</div>")
+    if generated_rules:
+        str_types: dict[str, int] = {"ASCII": 0, "Wide": 0, "Hex": 0}
+        for g in generated_rules:
+            for s in g.rule.strings:
+                val = s.value if hasattr(s, "value") else str(s)
+                if val.startswith("{"):
+                    str_types["Hex"] += 1
+                elif val.startswith("wide"):
+                    str_types["Wide"] += 1
+                else:
+                    str_types["ASCII"] += 1
+        chart_parts.append(f"<div>{string_type_pie_svg(str_types['ASCII'], str_types['Wide'], str_types['Hex'])}</div>")
+    charts_html = "\n".join(chart_parts)
+
     return HTML_TEMPLATE.format(
         timestamp=timestamp,
         cards_html=cards_html,
+        charts_html=charts_html,
         validation_html=validation_html,
         quality_html=quality_html,
         generated_html=generated_html,
