@@ -14,6 +14,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="yara-forge",
         description="YARA rule development workbench",
+        epilog="""examples:
+  yara-forge validate ./rules/                 Validate all rules in directory
+  yara-forge generate ./samples/malware.bin    Auto-generate rule from sample
+  yara-forge scan ./rules/ ./evidence/         Scan evidence with YARA rules
+  yara-forge quality ./rules/myrule.yar        Score rule quality
+  yara-forge report --rules ./rules/           Generate HTML quality report""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
