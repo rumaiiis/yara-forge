@@ -44,6 +44,15 @@ examples:
   # Score rule quality across a rule repository
   yara-forge quality ./rules/
 
+  # Auto-fix common rule issues (missing metadata, dupes)
+  yara-forge autofix ./rules/ --write --author "Rumais PP"
+
+  # Profile rule scan performance
+  yara-forge profile ./rules/ --sample ./samples/packed.bin
+
+  # Show rule dependency graph (shared string patterns)
+  yara-forge depgraph ./rules/ -o ./reports/depgraph.svg
+
   # Generate a full HTML report with validation, scoring, and auto-generation
   yara-forge report --rules ./rules/ --samples ./samples/ -o ./reports
 """,
@@ -74,6 +83,20 @@ examples:
     p_quality = subparsers.add_parser("quality", help="Score YARA rule quality")
     p_quality.add_argument("path", type=Path, help="YARA rule file or directory")
 
+    p_autofix = subparsers.add_parser("autofix", help="Auto-fix common rule issues")
+    p_autofix.add_argument("path", type=Path, help="YARA rule file or directory")
+    p_autofix.add_argument("--author", default="unknown", help="Author name for missing meta fields")
+    p_autofix.add_argument("--write", action="store_true", help="Write fixes back to files (default: dry run)")
+
+    p_profile = subparsers.add_parser("profile", help="Profile rule scan performance")
+    p_profile.add_argument("path", type=Path, help="YARA rules directory")
+    p_profile.add_argument("--sample", type=Path, help="Sample file to profile against")
+
+    p_depgraph = subparsers.add_parser("depgraph", help="Show rule dependency graph")
+    p_depgraph.add_argument("path", type=Path, help="YARA rules directory")
+    p_depgraph.add_argument("-o", "--output", type=Path, help="Output SVG or DOT file")
+    p_depgraph.add_argument("--format", choices=["svg", "dot"], default="svg", help="Output format")
+
     p_report = subparsers.add_parser("report", help="Generate HTML report")
     p_report.add_argument("-o", "--output", type=Path, default=Path("output"), help="Output directory")
     p_report.add_argument("--rules", type=Path, help="YARA rules to validate and score")
@@ -87,19 +110,21 @@ examples:
         parser.print_help()
         return 1
 
-    if args.command == "validate":
-        return _cmd_validate(args)
-    elif args.command == "scan":
-        return _cmd_scan(args)
-    elif args.command == "generate":
-        return _cmd_generate(args)
-    elif args.command == "strings":
-        return _cmd_strings(args)
-    elif args.command == "quality":
-        return _cmd_quality(args)
-    elif args.command == "report":
-        return _cmd_report(args)
+    dispatch = {
+        "validate": _cmd_validate,
+        "scan": _cmd_scan,
+        "generate": _cmd_generate,
+        "strings": _cmd_strings,
+        "quality": _cmd_quality,
+        "autofix": _cmd_autofix,
+        "profile": _cmd_profile,
+        "depgraph": _cmd_depgraph,
+        "report": _cmd_report,
+    }
 
+    handler = dispatch.get(args.command)
+    if handler:
+        return handler(args)
     return 0
 
 
@@ -226,6 +251,97 @@ def _cmd_quality(args: argparse.Namespace) -> int:
     if scores:
         avg = sum(q.score for q in scores) // len(scores)
         print(f"\n{len(scores)} rules scored, average: {avg}/100")
+    return 0
+
+
+def _cmd_autofix(args: argparse.Namespace) -> int:
+    from .autofix import autofix_directory, autofix_file
+
+    path = args.path
+    if path.is_dir():
+        results = autofix_directory(path, author=args.author, write=args.write)
+    elif path.is_file():
+        results = [autofix_file(path, author=args.author)]
+        if args.write and results[0].changed:
+            path.write_text(results[0].fixed_text, encoding="utf-8")
+    else:
+        print(f"Path not found: {path}", file=sys.stderr)
+        return 1
+
+    changed = 0
+    for r in results:
+        if r.changed:
+            changed += 1
+            mode = "FIXED" if args.write else "WOULD FIX"
+            print(f"[{mode}] {r.file_path}")
+            for fix in r.fixes_applied:
+                print(f"  - {fix}")
+        else:
+            print(f"[OK] {r.file_path}")
+
+    action = "fixed" if args.write else "would fix"
+    print(f"\n{len(results)} files checked, {changed} {action}")
+    return 0
+
+
+def _cmd_profile(args: argparse.Namespace) -> int:
+    from .profiler import profile_directory
+
+    path = args.path
+    if not path.is_dir():
+        print(f"Directory not found: {path}", file=sys.stderr)
+        return 1
+
+    sample = getattr(args, "sample", None)
+    report = profile_directory(path, sample_path=sample)
+
+    print(f"{'Rule':<40} {'Time (ms)':>10} {'Strings':>8} {'Complexity':>11} {'Rating':<10}")
+    print("-" * 82)
+
+    for p in report.profiles:
+        print(
+            f"{p.rule_name[:39]:<40} {p.scan_time_ms:>10.2f} "
+            f"{p.string_count:>8} {p.condition_complexity:>11} {p.rating:<10}"
+        )
+
+    slow = sum(1 for p in report.profiles if p.rating == "slow")
+    print(f"\n{len(report.profiles)} rules profiled, total: {report.total_scan_time_ms:.1f}ms")
+    if slow:
+        print(f"  {slow} slow rule(s) detected")
+    return 0
+
+
+def _cmd_depgraph(args: argparse.Namespace) -> int:
+    from .depgraph import build_dependency_graph
+
+    path = args.path
+    if not path.is_dir():
+        print(f"Directory not found: {path}", file=sys.stderr)
+        return 1
+
+    graph = build_dependency_graph(path)
+
+    if not graph.overlaps:
+        print("No string pattern overlaps found between rules.")
+        return 0
+
+    print(f"Rules: {len(graph.rules)}")
+    print(f"Overlaps: {len(graph.overlaps)}")
+    print()
+
+    for ov in graph.overlaps[:15]:
+        shared = ", ".join(ov.shared_patterns[:3])
+        print(f"  {ov.rule_a} <-> {ov.rule_b}  ({len(ov.shared_patterns)} shared: {shared})")
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        fmt = getattr(args, "format", "svg")
+        if fmt == "dot":
+            args.output.write_text(graph.to_dot(), encoding="utf-8")
+        else:
+            args.output.write_text(graph.to_svg(), encoding="utf-8")
+        print(f"\nGraph saved to: {args.output}")
+
     return 0
 
 
