@@ -2,175 +2,104 @@
 
 [![CI](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml)
 
-YARA rule development workbench for malware analysts and detection engineers. Validate rules, extract strings from samples, auto-generate rules, score rule quality, and scan files.
+Sample in, YARA rule out. Extracts strings from binaries, generates rules, validates syntax, scores quality, and scans files. One CLI for the full loop instead of juggling separate tools.
 
-## Overview
+Works with or without `yara-python`. Without it you get structural validation, string extraction, rule generation, and quality scoring. With it you also get compilation checks and file scanning.
 
-Writing effective YARA rules requires iterating between string extraction, rule authoring, validation, and testing. yara-forge bundles these steps into a single CLI tool so analysts can move from a sample file to a tested detection rule without switching between separate utilities.
-
-The tool works with or without `yara-python` installed. Without it, validation uses structural parsing, and string extraction, rule generation, and quality scoring all work normally. With `yara-python`, the tool adds full rule compilation checks and file scanning.
-
-## Features
-
-- **Rule validation** -- syntax checks, brace matching, hex string validation, string reference verification
-- **String extraction** -- pull ASCII and wide strings from binaries with suspicious string classification
-- **Auto-generation** -- create YARA rules from sample files using extracted string heuristics
-- **Quality scoring** -- rate rules on a 0-100 scale with actionable recommendations
-- **File scanning** -- scan files or directories against YARA rules (requires yara-python)
-- **Optional VirusTotal integration** -- look up hashes and get detection context
-- **HTML reporting** -- dark-themed report summarising all analysis results
-
-## Architecture
-
-```mermaid
-flowchart LR
-    A[Sample Files] --> B[String Extractor]
-    B --> C[Rule Generator]
-    C --> D[YARA Rules]
-    D --> E[Validator]
-    D --> F[Quality Scorer]
-    D --> G[Scanner]
-    E --> H[Reporter]
-    F --> H
-    G --> H
-    H --> I[HTML Report]
-```
-
-## Installation
+## Install
 
 ```bash
 git clone https://github.com/rumaiiis/yara-forge.git
 cd yara-forge
 pip install -e .
 
-# Optional: install yara-python for scanning support
-pip install yara-python
-
-# Optional: install requests for VirusTotal integration
-pip install requests
+# optional
+pip install yara-python   # enables scanning + compilation checks
+pip install requests       # enables VirusTotal lookups
 ```
 
-## Usage
-
-### Validate YARA rules
+## The workflow
 
 ```bash
-yara-forge validate samples/rules/
-```
-
-Checks syntax, brace matching, hex patterns, and string references. If yara-python is installed, also compiles the rules for full validation.
-
-### Extract strings from a file
-
-```bash
+# 1. pull strings from a sample
 yara-forge strings samples/synthetic/suspicious_strings.bin
-```
 
-Extracts ASCII and wide strings, flags suspicious patterns (API calls, URLs, registry keys, encoded data), and sorts by suspicion level.
-
-### Auto-generate a YARA rule
-
-```bash
+# 2. auto-generate a rule from the sample
 yara-forge generate samples/synthetic/suspicious_strings.bin -o output/generated.yar
+
+# 3. validate syntax
+yara-forge validate output/generated.yar
+
+# 4. score quality (0-100)
+yara-forge quality output/generated.yar
+
+# 5. scan files against your rules (needs yara-python)
+yara-forge scan output/generated.yar samples/synthetic/
+
+# 6. HTML report with everything combined
+yara-forge report --rules output/ --samples samples/synthetic/ -o output/
 ```
 
-Analyses the file, selects the best candidate strings, and produces a YARA rule with metadata, strings, and a threshold-based condition.
+Generated rules are a starting point. Review the strings, tune the condition, add exclusions, test against benign files before deploying.
 
-### Score rule quality
+## What each command does
 
-```bash
-yara-forge quality samples/rules/
-```
+**`strings`** -- Extracts ASCII and wide strings, flags suspicious patterns (API calls like VirtualAlloc/CreateRemoteThread, tool references like mimikatz/cobalt, URLs, registry keys, encoded data, command execution patterns), and ranks by suspicion level.
 
-Rates each rule on a 0-100 scale across categories: meta completeness, string quality, condition complexity, tags, broadness, performance.
+**`generate`** -- Picks the best candidate strings from the sample, writes a YARA rule with metadata, properly formatted strings, and a threshold-based condition.
 
-### Scan files with YARA rules
+**`validate`** -- Checks syntax, brace matching, hex patterns, string references. With yara-python, also compiles the rule.
 
-```bash
-yara-forge scan samples/rules/ samples/synthetic/
-```
+**`quality`** -- Scores 0-100 across: meta completeness, string specificity, condition complexity, tags, broadness, and performance. Flags problems like "any of them" with too few strings, missing filesize constraints, or overly simple conditions.
 
-Requires `yara-python`. Compiles the rules and scans each file, reporting matches with matched string offsets.
+**`scan`** -- Compiles rules and scans target files/directories. Reports matches with matched string offsets.
 
-### Generate HTML report
+**`report`** -- Combines validation, quality scores, and generation results into a single HTML report.
 
-```bash
-yara-forge report --rules samples/rules/ --samples samples/synthetic/ -o output/
-```
+## Quality scoring
 
-Produces a dark-themed HTML report combining validation results, quality scores, and generated rules.
+| What it checks | Points |
+|----------------|--------|
+| Meta fields (author, description, date, reference) | +10 |
+| Meaningful, specific strings | +20 |
+| Condition uses operators, thresholds, filesize | +15 |
+| 3-20 strings (sweet spot) | +10 |
+| Classification tags | +5 |
+| Not overly broad | +15 |
+| No expensive regex, has filesize constraint | +10 |
+| Hash reference to known sample | +5 |
 
-## Quality Scoring Breakdown
+Deductions for missing meta (-15), single string (-10), "true" condition (-20), overly broad patterns (-10).
 
-| Category | Points | Criteria |
-| --- | --- | --- |
-| Meta section | +10 | Author, description, date, reference fields present |
-| String quality | +20 | Meaningful, specific string patterns |
-| Condition | +15 | Uses logical operators, thresholds, filesize checks |
-| String count | +10 | Between 3 and 20 strings (ideal range) |
-| Tags | +5 | Rule has classification tags |
-| Not overly broad | +15 | Avoids "any of them" with few strings |
-| Performance | +10 | No expensive regex, includes filesize constraint |
-| Hash reference | +5 | Links to known sample hash |
+## Sample data
 
-Deductions apply for missing meta (-15), single string (-10), "true" condition (-20), and overly broad patterns (-10).
+The `samples/` directory has synthetic test files (not malware):
 
-## Suspicious String Categories
+- `synthetic/suspicious_strings.bin` -- binary with embedded suspicious strings
+- `synthetic/benign_script.ps1` -- harmless PowerShell
+- `synthetic/clean_document.txt` -- no suspicious content
+- `rules/example_webshell.yar` -- web shell detection (T1505.003)
+- `rules/example_packer.yar` -- packer detection
+- `rules/example_ransomware.yar` -- ransomware indicators (T1490)
 
-The string extractor flags these patterns:
-
-- **API calls**: VirtualAlloc, CreateRemoteThread, WriteProcessMemory, GetProcAddress, and 25+ others
-- **Tool references**: mimikatz, cobalt, beacon, meterpreter, rubeus, bloodhound
-- **URLs and IPs**: HTTP/HTTPS URLs and IPv4 addresses embedded in binaries
-- **Registry keys**: HKLM, HKCU paths commonly used for persistence
-- **File paths**: Windows drive paths that may indicate dropped files
-- **Encoded data**: Base64 blocks of 40+ characters
-- **Command execution**: cmd.exe, powershell, /bin/sh, whoami, net user
-
-## Sample Files
-
-The `samples/` directory contains synthetic test data:
-
-- `synthetic/suspicious_strings.bin` -- Binary with embedded suspicious strings (not malware)
-- `synthetic/benign_script.ps1` -- Harmless PowerShell script
-- `synthetic/clean_document.txt` -- Plain text with no suspicious content
-- `rules/example_webshell.yar` -- Web shell detection rule (T1505.003)
-- `rules/example_packer.yar` -- Packer detection rules
-- `rules/example_ransomware.yar` -- Ransomware indicator rule (T1490)
-
-All IPs use RFC 5737 test ranges. All domains use the `.test` TLD.
+All IPs use RFC 5737 test ranges. All domains use `.test`.
 
 ## Limitations
 
-- **Not a replacement for manual analysis.** Auto-generated rules are starting points that need expert review and tuning before production use.
-- **Limited malware format parsing.** The string extractor works on raw bytes and does not parse PE headers, ELF sections, or Office document structures in detail.
-- **No network indicators.** The tool focuses on file-level analysis. Network-based detection (PCAP, DNS) is out of scope.
-- **Scanner requires yara-python.** File scanning needs the `yara-python` package which depends on the system libyara library.
-- **Quality scoring is heuristic.** The scoring algorithm rewards common best practices but cannot assess whether a rule actually detects what it claims.
+- Auto-generated rules need expert review before production use
+- String extractor works on raw bytes, doesn't parse PE/ELF/Office structures in depth
+- File-level only, no network indicators
+- Quality scoring is heuristic, can't judge detection accuracy
 
-## Roadmap
+## See also
 
-- [x] YARA rule syntax validation
-- [x] String extraction with suspicious classification
-- [x] Auto-generation from sample files
-- [x] Quality scoring with recommendations
-- [x] File scanning (yara-python)
-- [x] HTML report generation
-- [ ] PE header parsing for richer string context
-- [ ] Rule diff and versioning between iterations
-- [ ] Batch generation from a sample directory
-- [ ] Integration with YARA-Rules community repository
-- [ ] VirusTotal retrohunt submission (premium API)
-
-## See Also
-
-- [phish-analyzer](https://github.com/rumaiiis/phish-analyzer) -- Email phishing triage tool with IOC extraction and risk scoring
-- [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC aggregation from public feeds with STIX/Sentinel export
-- [network-pcap-analyzer](https://github.com/rumaiiis/network-pcap-analyzer) -- PCAP analysis with beaconing detection and DNS tunneling
+- [malware-config-extractor](https://github.com/rumaiiis/malware-config-extractor) -- PE analysis, XOR decoding, C2 extraction
+- [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC aggregation with STIX/Sentinel export
+- [phish-analyzer](https://github.com/rumaiiis/phish-analyzer) -- phishing email triage and IOC extraction
 
 ## Author
 
-**Rumais PP** -- Cyber Threat Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
+**Rumais PP** -- Detection Engineer & Incident Responder -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
 
 ## License
 
