@@ -97,6 +97,16 @@ examples:
     p_depgraph.add_argument("-o", "--output", type=Path, help="Output SVG or DOT file")
     p_depgraph.add_argument("--format", choices=["svg", "dot"], default="svg", help="Output format")
 
+    p_bulk = subparsers.add_parser("bulk-test", help="Bulk test rules against sample corpus")
+    p_bulk.add_argument("rules", type=Path, help="YARA rules directory")
+    p_bulk.add_argument("samples", type=Path, help="Samples directory")
+    p_bulk.add_argument("--timeout", type=int, default=60, help="Timeout per scan in seconds")
+
+    p_bench = subparsers.add_parser("benchmark", help="Benchmark rule scan performance")
+    p_bench.add_argument("rules", type=Path, help="YARA rules directory")
+    p_bench.add_argument("sample", type=Path, help="Sample file to benchmark against")
+    p_bench.add_argument("--iterations", type=int, default=10, help="Iterations per rule (default: 10)")
+
     p_report = subparsers.add_parser("report", help="Generate HTML report")
     p_report.add_argument("-o", "--output", type=Path, default=Path("output"), help="Output directory")
     p_report.add_argument("--rules", type=Path, help="YARA rules to validate and score")
@@ -119,6 +129,8 @@ examples:
         "autofix": _cmd_autofix,
         "profile": _cmd_profile,
         "depgraph": _cmd_depgraph,
+        "bulk-test": _cmd_bulk_test,
+        "benchmark": _cmd_benchmark,
         "report": _cmd_report,
     }
 
@@ -342,6 +354,36 @@ def _cmd_depgraph(args: argparse.Namespace) -> int:
             args.output.write_text(graph.to_svg(), encoding="utf-8")
         print(f"\nGraph saved to: {args.output}")
 
+    return 0
+
+
+def _cmd_bulk_test(args: argparse.Namespace) -> int:
+    from .bulk_tester import run_bulk_test, print_bulk_report
+
+    if not args.rules.is_dir():
+        print(f"Rules directory not found: {args.rules}", file=sys.stderr)
+        return 1
+    if not args.samples.is_dir():
+        print(f"Samples directory not found: {args.samples}", file=sys.stderr)
+        return 1
+
+    report = run_bulk_test(args.rules, args.samples, timeout=args.timeout)
+    print_bulk_report(report)
+    return 0
+
+
+def _cmd_benchmark(args: argparse.Namespace) -> int:
+    from .benchmarker import benchmark_rules, print_benchmark
+
+    if not args.rules.is_dir():
+        print(f"Rules directory not found: {args.rules}", file=sys.stderr)
+        return 1
+    if not args.sample.is_file():
+        print(f"Sample file not found: {args.sample}", file=sys.stderr)
+        return 1
+
+    report = benchmark_rules(args.rules, args.sample, iterations=args.iterations)
+    print_benchmark(report)
     return 0
 
 
