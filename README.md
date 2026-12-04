@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 Sample in, YARA rule out. Extracts strings from binaries, generates rules, validates syntax, scores quality, and scans files. One CLI for the full loop instead of juggling separate tools.
 
 Works with or without `yara-python`. Without it you get structural validation, string extraction, rule generation, and quality scoring. With it you also get compilation checks and file scanning.
