@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/yara-forge/actions/workflows/ci.yml)
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square) [![Docs](https://img.shields.io/badge/docs-mkdocs-blue?style=flat-square)](https://rumaiiis.github.io/yara-forge)
 
 Sample in, YARA rule out. Extracts strings from binaries, generates rules, validates syntax, scores quality, and scans files. One CLI for the full loop instead of juggling separate tools.
 

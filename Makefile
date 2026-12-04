@@ -17,3 +17,9 @@ clean:
 
 docker:
 	docker build -t rumaiiis/yara-forge .
+
+docs:
+	mkdocs serve
+
+docs-deploy:
+	mkdocs gh-deploy --force
