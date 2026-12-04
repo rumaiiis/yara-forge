@@ -20,6 +20,14 @@ pip install yara-python   # enables scanning + compilation checks
 pip install requests       # enables VirusTotal lookups
 ```
 
+
+## Docker
+
+```bash
+docker build -t rumaiiis/yara-forge .
+docker run --rm rumaiiis/yara-forge --help
+```
+
 ## The workflow
 
 ```bash
