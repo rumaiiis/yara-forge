@@ -14,32 +14,39 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="yara-forge",
         description="YARA rule development workbench",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 examples:
-  yara-forge strings samples/suspicious.bin
-      Extract ASCII and wide strings, flag suspicious patterns
-
-  yara-forge strings samples/suspicious.bin --suspicious-only
-      Show only strings classified as suspicious
-
-  yara-forge generate samples/suspicious.bin -o output/generated.yar
-      Auto-generate a YARA rule from a sample file
-
-  yara-forge validate output/generated.yar
-      Validate rule syntax and brace matching
-
+  # Validate all YARA rules in a directory
   yara-forge validate ./rules/
-      Validate all .yar files in a directory
 
-  yara-forge quality ./rules/myrule.yar
-      Score rule quality on a 0-100 scale with recommendations
+  # Validate a single rule file
+  yara-forge validate ./rules/trojan_loader.yar
 
-  yara-forge scan ./rules/ ./evidence/ --timeout 120
-      Scan an evidence directory with YARA rules
+  # Scan a suspicious file against your rule set
+  yara-forge scan ./rules/ ./quarantine/sample_198.bin
 
-  yara-forge report --rules ./rules/ --samples ./samples/ -o ./output/
-      Generate an HTML report combining validation, quality, and generation""",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+  # Scan a directory of samples with a 120-second timeout
+  yara-forge scan ./rules/ ./malware-zoo/ --timeout 120
+
+  # Auto-generate a YARA rule from a malware sample
+  yara-forge generate ./samples/dropper.bin -o ./rules/dropper_gen.yar
+
+  # Generate with tuned string extraction parameters
+  yara-forge generate ./samples/packed.bin --max-strings 20 --min-string-len 8
+
+  # Extract and review suspicious strings from a binary
+  yara-forge strings ./samples/unknown.bin --suspicious-only
+
+  # Extract all strings with a minimum length of 10
+  yara-forge strings ./samples/beacon.bin --min-length 10
+
+  # Score rule quality across a rule repository
+  yara-forge quality ./rules/
+
+  # Generate a full HTML report with validation, scoring, and auto-generation
+  yara-forge report --rules ./rules/ --samples ./samples/ -o ./reports
+""",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
