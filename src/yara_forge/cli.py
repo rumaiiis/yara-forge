@@ -14,12 +14,31 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="yara-forge",
         description="YARA rule development workbench",
-        epilog="""examples:
-  yara-forge validate ./rules/                 Validate all rules in directory
-  yara-forge generate ./samples/malware.bin    Auto-generate rule from sample
-  yara-forge scan ./rules/ ./evidence/         Scan evidence with YARA rules
-  yara-forge quality ./rules/myrule.yar        Score rule quality
-  yara-forge report --rules ./rules/           Generate HTML quality report""",
+        epilog="""\
+examples:
+  yara-forge strings samples/suspicious.bin
+      Extract ASCII and wide strings, flag suspicious patterns
+
+  yara-forge strings samples/suspicious.bin --suspicious-only
+      Show only strings classified as suspicious
+
+  yara-forge generate samples/suspicious.bin -o output/generated.yar
+      Auto-generate a YARA rule from a sample file
+
+  yara-forge validate output/generated.yar
+      Validate rule syntax and brace matching
+
+  yara-forge validate ./rules/
+      Validate all .yar files in a directory
+
+  yara-forge quality ./rules/myrule.yar
+      Score rule quality on a 0-100 scale with recommendations
+
+  yara-forge scan ./rules/ ./evidence/ --timeout 120
+      Scan an evidence directory with YARA rules
+
+  yara-forge report --rules ./rules/ --samples ./samples/ -o ./output/
+      Generate an HTML report combining validation, quality, and generation""",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
