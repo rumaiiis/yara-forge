@@ -42,6 +42,45 @@ yara-forge report --rules output/ --samples samples/synthetic/ -o output/
 
 Generated rules are a starting point. Review the strings, tune the condition, add exclusions, test against benign files before deploying.
 
+## Sample output
+
+```text
+$ yara-forge generate samples/synthetic/suspicious_strings.bin -o output/rule.yar
+[+] Analyzing: suspicious_strings.bin (12,288 bytes)
+[+] Extracted 847 strings (ASCII: 612, Wide: 235)
+[+] Filtered to 23 suspicious candidates
+[+] Selected 8 best strings for rule condition
+
+[*] Generated rule -> output/rule.yar
+
+$ yara-forge quality output/rule.yar
+[+] Quality Report: output/rule.yar
+
+    Rule: suspicious_strings_bin
+    Score: 76/100 (Grade: B)
+
+    Metadata         18/25  (missing: reference, date)
+    String quality   28/35  (8 strings, good specificity)
+    Condition        20/25  (threshold: 5 of 8)
+    Performance      10/15  (2 wide strings may slow scanning)
+
+    Suggestions:
+    [*] Add 'reference' metadata field
+    [*] Consider anchoring wide string $w1 with offset
+
+$ yara-forge scan output/rule.yar samples/synthetic/
+[+] Scanning 6 files with 1 rule...
+    [!] MATCH  suspicious_strings.bin     (6/8 strings hit)
+    [-] clean  benign_document.pdf        (0 strings)
+    [-] clean  legitimate_tool.exe        (1 string, below threshold)
+    [-] clean  readme.txt                 (0 strings)
+    [!] MATCH  variant_packed.bin         (5/8 strings hit)
+    [-] clean  system_library.dll         (0 strings)
+[*] 2 matches, 4 clean in 0.34s
+```
+
+HTML report saved to `output/report.html` with match heatmap, string distribution, and quality gauges.
+
 ## What each command does
 
 **`strings`** -- Extracts ASCII and wide strings, flags suspicious patterns (API calls like VirtualAlloc/CreateRemoteThread, tool references like mimikatz/cobalt, URLs, registry keys, encoded data, command execution patterns), and ranks by suspicion level.
